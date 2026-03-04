@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+pymongo
+tweepy
+pytest
+pytest-mock
+python-dotenv

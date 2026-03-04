@@ -1,0 +1,73 @@
+services:
+  # --- Serviço MongoDB ---
+  mongodb:
+    image: mongo:latest
+    container_name: dio_mongodb
+    # Mapeamento de porta: 27017 (Host) -> 27017 (Contêiner)
+    ports:
+      - "27017:27017"
+    # Definição de volumes para persistência de dados
+    volumes:
+      - mongodb_data:/data/db
+    restart: always
+    environment:
+      # Credenciais de autenticação
+      MONGO_INITDB_ROOT_USERNAME: user
+      MONGO_INITDB_ROOT_PASSWORD: password
+    networks:
+      - twitter-network
+
+  # --- Serviço da API Python (FastAPI) ---
+  api:
+    build: .
+    container_name: dio_twtter_api
+    # Mapeamento de porta: 8000 (Host) -> 8000 (Contêiner)
+    ports:
+      - "8000:8000"
+    # ALTERAÇÃO CRUCIAL: Mapeamos o código da aplicação diretamente para o diretório de trabalho do contêiner.
+    # O diretório 'app' local é mapeado para '/usr/src/app' dentro do contêiner (garantindo que o código não conflite com variáveis de ambiente)
+    volumes:
+      - ./app:/app
+    # ALTERAÇÃO CRUCIAL: Mudamos o WORKDIR para /usr/src/app (se você tiver um Dockerfile com WORKDIR /app, altere-o para /usr/src/app também)
+    working_dir: /app
+    # ALTERAÇÃO CRUCIAL: Mudamos o comando para refletir o novo diretório de trabalho
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --workers 1
+    restart: always
+    environment:
+      # Variável de conexão do MongoDB (usa o nome do serviço 'mongodb')
+      MONGO_URI: "mongodb://user:password@mongodb:27017/"
+      MONGO_DB: "twitter_db"
+      # Chaves do Twitter/X (Mantenha as suas chaves aqui)
+      TWITTER_API_KEY: "1947432541453225987-KX0pmRBSsSrKGrcKrzV1GZjtdXnvMu"
+      TWITTER_API_SECRET: "s8wpoGHMryaYFKPanA97N86IhIbcNEMVfZRCvbRhWl4kv"
+      TWITTER_BEARER_TOKEN: "AAAAAAAAAAAAAAAAAAAAAEvc3AEAAAAACuzonFt%2BEqOG9gF9wY08Ce094jo%3DQec8YChC6nqLzQxxn24hBxEMnsSnJjOpyBJoD20GlhOmCxiTfD"
+      TWITTER_ACCESS_TOKEN: "1947432541453225987-KX0pmRBSsSrKGrcKrzV1GZjtdXnvMu"
+      TWITTER_ACCESS_TOKEN_SECRET: "s8wpoGHMryaYFKPanA97N86IhIbcNEMVfZRCvbRhWl4kv"
+
+    # Dependência: Aguarda apenas o início do MongoDB
+    depends_on:
+      mongodb:
+        condition: service_started
+    networks:
+      - twitter-network
+
+  dashboard:
+    image: nginx:alpine
+    container_name: dio_dashboard
+    restart: always
+    ports:
+    - "3000:80"
+    volumes:
+    - ./dashboard:/usr/share/nginx/html:ro
+    - ./docker/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+    - api
+    networks:
+      - twitter-network
+
+networks:
+  twitter-network:
+    driver: bridge
+
+volumes:
+  mongodb_data:
